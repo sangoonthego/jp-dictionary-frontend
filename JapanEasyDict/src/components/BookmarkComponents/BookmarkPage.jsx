@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Search, Download, PlayCircle, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Search, Download, PlayCircle, Eye, EyeOff, Trash2 } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 import axios from 'axios';
 import './VocabularyList.css';
+
+// ✅ Dùng env giống App.jsx
+const API_BASE = import.meta.env.VITE_API_BASE_URL;
+const SAVED_WORDS_ENDPOINT = import.meta.env.VITE_SAVED_WORDS_ENDPOINT;
+const WORDS_ENDPOINT = import.meta.env.VITE_WORDS_ENDPOINT;
 
 const BookmarkPage = ({ onBack }) => {
   const navigate = useNavigate();
@@ -16,7 +21,13 @@ const BookmarkPage = ({ onBack }) => {
 
   const userId = localStorage.getItem('userId');
 
-  // Fetch saved words and their details
+  // ✅ Axios instance
+  const axiosInstance = axios.create({
+    baseURL: API_BASE,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  // Fetch saved words
   useEffect(() => {
     const fetchSavedWords = async () => {
       if (!userId) {
@@ -27,11 +38,8 @@ const BookmarkPage = ({ onBack }) => {
 
       try {
         setLoading(true);
-        // Step 1: Fetch saved words for the user
-        const savedWordsResponse = await axios.get(`http://localhost:8082/api/saved-words/user/${userId}`, {
-          headers: { 'Accept': 'application/json' }
-        });
-        console.log('Saved words response:', savedWordsResponse.data);
+        // Step 1: fetch saved word IDs
+        const savedWordsResponse = await axiosInstance.get(`${SAVED_WORDS_ENDPOINT}/user/${userId}`);
         const savedWordsData = savedWordsResponse.data;
 
         if (!savedWordsData || savedWordsData.length === 0) {
@@ -40,22 +48,17 @@ const BookmarkPage = ({ onBack }) => {
           return;
         }
 
-        // Step 2: Extract word IDs and fetch word details
+        // Step 2: fetch word details by IDs
         const wordIds = savedWordsData.map(word => word.id.wordId);
-        console.log('Word IDs:', wordIds);
-        const wordsResponse = await axios.post(`http://localhost:8082/api/words/by-ids`, wordIds, {
-          headers: { 'Content-Type': 'application/json' }
-        });
-        console.log('Words response:', wordsResponse.data);
+        const wordsResponse = await axiosInstance.post(`${WORDS_ENDPOINT}/by-ids`, wordIds);
         const wordsData = wordsResponse.data;
 
-        // Map word data to match VocabularyList format
         const mappedData = wordsData.map(word => ({
           id: word.id,
           word: word.word || 'N/A',
           reading: word.reading || '',
           meaning: word.meaning || '',
-          example: word.example || ''
+          example: word.example || '',
         }));
 
         setSavedWords(mappedData);
@@ -71,21 +74,14 @@ const BookmarkPage = ({ onBack }) => {
     fetchSavedWords();
   }, [userId]);
 
-  // Filter data based on search term
-  const filteredData = savedWords.filter(item => 
+  const filteredData = savedWords.filter(item =>
     item.word.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.meaning.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (item.reading && item.reading.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const handleSelectItem = (index) => {
-    setSelectedItems(prev => {
-      if (prev.includes(index)) {
-        return prev.filter(i => i !== index);
-      } else {
-        return [...prev, index];
-      }
-    });
+    setSelectedItems(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]);
   };
 
   const handleSelectAll = () => {
@@ -103,7 +99,7 @@ const BookmarkPage = ({ onBack }) => {
     }
 
     try {
-      await axios.delete(`http://localhost:8082/api/saved-words/user/${userId}/word/${wordId}`);
+      await axiosInstance.delete(`${SAVED_WORDS_ENDPOINT}/user/${userId}/word/${wordId}`);
       setSavedWords(prev => prev.filter(word => word.id !== wordId));
       setSelectedItems(prev => prev.filter(index => filteredData[index]?.id !== wordId));
       alert('Word removed successfully!');
@@ -126,37 +122,17 @@ const BookmarkPage = ({ onBack }) => {
     const style = document.createElement('style');
     style.textContent = `
       @layer base {
-        img { display: initial; }
-        table { 
-          width: 100%; 
-          border-collapse: collapse; 
-          break-inside: avoid; 
-          margin: 20px 0;
-        }
-        th, td { 
-          border: 1px solid #000; 
-          padding: 12px; 
-          text-align: left; 
-          break-inside: avoid; 
-          line-height: 1.5;
-        }
-        tr { 
-          break-inside: avoid; 
-          break-after: auto; 
-        }
-        th { 
-          background-color: #f0f0f0; 
-          font-weight: bold; 
-          font-size: 16px;
-        }
-      `;
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid #000; padding: 12px; text-align: left; line-height: 1.5; }
+        th { background-color: #f0f0f0; font-weight: bold; font-size: 16px; }
+      }
+    `;
     element.appendChild(style);
 
     const title = document.createElement('h1');
     title.textContent = 'Saved Words';
     title.style.textAlign = 'center';
     title.style.marginBottom = '20px';
-    title.style.fontSize = '18px';
     element.appendChild(title);
 
     const table = document.createElement('table');
@@ -183,15 +159,13 @@ const BookmarkPage = ({ onBack }) => {
     table.appendChild(tbody);
     element.appendChild(table);
 
-    const opt = {
+    html2pdf().from(element).set({
       margin: [15, 15],
-      filename: `Saved_Words.pdf`,
+      filename: 'Saved_Words.pdf',
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-
-    html2pdf().from(element).set(opt).save();
+    }).save();
   };
 
   const handleFlashcardsSelected = () => {
@@ -227,10 +201,7 @@ const BookmarkPage = ({ onBack }) => {
             </div>
             
             <div className="VocabularyList-view-controls">
-              <button
-                onClick={() => setShowMeaning(!showMeaning)}
-                className="VocabularyList-toggle-button"
-              >
+              <button onClick={() => setShowMeaning(!showMeaning)} className="VocabularyList-toggle-button">
                 {showMeaning ? <EyeOff size={18} /> : <Eye size={18} />}
                 <span>{showMeaning ? 'Hide Meanings' : 'Show Meanings'}</span>
               </button>
@@ -239,10 +210,7 @@ const BookmarkPage = ({ onBack }) => {
 
           <div className="VocabularyList-action-section">
             <div className="VocabularyList-selection-info">
-              <button
-                onClick={handleSelectAll}
-                className="VocabularyList-select-all"
-              >
+              <button onClick={handleSelectAll} className="VocabularyList-select-all">
                 {selectedItems.length === filteredData.length ? 'Deselect All' : 'Select All'}
               </button>
               {selectedItems.length > 0 && (
@@ -254,17 +222,11 @@ const BookmarkPage = ({ onBack }) => {
 
             {selectedItems.length > 0 && (
               <div className="VocabularyList-action-buttons">
-                <button
-                  onClick={handleFlashcardsSelected}
-                  className="VocabularyList-action-button flashcard"
-                >
+                <button onClick={handleFlashcardsSelected} className="VocabularyList-action-button flashcard">
                   <PlayCircle size={18} />
                   <span>Flashcard</span>
                 </button>
-                <button
-                  onClick={handleExportSelected}
-                  className="VocabularyList-action-button export"
-                >
+                <button onClick={handleExportSelected} className="VocabularyList-action-button export">
                   <Download size={18} />
                   <span>Generate PDF</span>
                 </button>
@@ -275,17 +237,11 @@ const BookmarkPage = ({ onBack }) => {
 
         {/* List */}
         {loading ? (
-          <div className="VocabularyList-empty">
-            <p>Loading saved words...</p>
-          </div>
+          <div className="VocabularyList-empty"><p>Loading saved words...</p></div>
         ) : error ? (
-          <div className="VocabularyList-empty">
-            <p>{error}</p>
-          </div>
+          <div className="VocabularyList-empty"><p>{error}</p></div>
         ) : filteredData.length === 0 ? (
-          <div className="VocabularyList-empty">
-            <p>No saved words found.</p>
-          </div>
+          <div className="VocabularyList-empty"><p>No saved words found.</p></div>
         ) : (
           <div className="VocabularyList-grid">
             {filteredData.map((item, index) => (
@@ -306,26 +262,17 @@ const BookmarkPage = ({ onBack }) => {
                 <div className="VocabularyList-item-content">
                   <div className="VocabularyList-word-section">
                     <div className="VocabularyList-word">{item.word}</div>
-                    {item.reading && (
-                      <div className="VocabularyList-reading">{item.reading}</div>
-                    )}
+                    {item.reading && <div className="VocabularyList-reading">{item.reading}</div>}
                   </div>
                   
-                  {showMeaning && (
-                    <div className="VocabularyList-meaning">{item.meaning}</div>
-                  )}
+                  {showMeaning && <div className="VocabularyList-meaning">{item.meaning}</div>}
                   
                   {item.example && (
-                    <div className="VocabularyList-example">
-                      <strong>Example:</strong> {item.example}
-                    </div>
+                    <div className="VocabularyList-example"><strong>Example:</strong> {item.example}</div>
                   )}
                   
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteWord(item.id);
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleDeleteWord(item.id); }}
                     className="VocabularyList-delete-button"
                     title="Remove from saved words"
                   >

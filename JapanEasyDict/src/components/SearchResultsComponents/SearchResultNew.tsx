@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import WordList from './WordList';
 import WordDetail from './WordDetail';
 import './SearchResult.css';
-import axios from 'axios';
+import api from '../../api'; // import instance axios đã setup
 
 type Sense = {
   english_definitions: string[];
@@ -42,12 +42,13 @@ function SearchResultsNew({ searchResult, playPronunciation }: SearchResultsNewP
     setSelectedWord(word);
     try {
       // Tăng view cho từ
-      await axios.post(`/api/word-views/${word.id}/increment`);
+      await api.post(`/api/word-views/${word.id}/increment`);
       
       // Tăng view tổng trong ngày
-      await axios.post(`/api/daily-views/increment`);
-    } catch (err) {
+      await api.post(`/api/daily-views/increment`);
+    } catch (err: any) {
       console.error("Failed to update view count", err);
+      setError(err.response?.data?.message || "Failed to update view count");
     }
   };
 

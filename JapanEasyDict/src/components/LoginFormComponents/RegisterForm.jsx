@@ -2,7 +2,31 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import LoginInputField from './LoginInputField';
 import './LoginForm.css';
-import { register } from '../../auth';
+
+// register function fetch từ BE
+const register = async (email, password) => {
+  try {
+    const res = await fetch(`${process.env.REACT_APP_API_BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return { success: false, message: data.message || 'Register failed' };
+    }
+
+    return {
+      success: true,
+      token: data.token,
+      userId: data.id,
+    };
+  } catch (err) {
+    return { success: false, message: 'Cannot connect to server' };
+  }
+};
 
 const RegisterForm = ({ onRegisterSuccess, onClose, switchToLogin }) => {
   const [formData, setFormData] = useState({
@@ -19,15 +43,22 @@ const RegisterForm = ({ onRegisterSuccess, onClose, switchToLogin }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+
     if (formData.password !== formData.confirmPassword) {
       setError('Mật khẩu xác nhận không khớp');
       return;
     }
 
     const result = await register(formData.email, formData.password);
+
     if (result.success) {
-      onRegisterSuccess();
-      window.location.reload();
+      // Lưu token nếu backend trả về
+      if (result.token) localStorage.setItem('token', result.token);
+
+      onRegisterSuccess?.({ userId: result.userId });
+      // Optionally: tự động chuyển sang login hoặc trang chủ
+      switchToLogin();
     } else {
       setError(result.message);
     }

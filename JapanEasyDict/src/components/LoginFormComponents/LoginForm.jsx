@@ -3,12 +3,41 @@ import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import LoginInputField from './LoginInputField';
 import './LoginForm.css';
-import { logout, login } from '../../auth';
 import { useNavigate } from 'react-router-dom';
 import RegisterForm from './RegisterForm';
 
+// login function fetch từ BE, khớp với authService.js
+const login = async (email, password) => {
+  try {
+    const res = await fetch(`${process.env.REACT_APP_API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return { success: false, message: data.message || 'Login failed' };
+    }
+
+    return {
+      success: true,
+      token: data.token,
+      userId: data.userId,
+      roleValue: data.roleValue,
+    };
+  } catch (err) {
+    return { success: false, message: 'Cannot connect to server' };
+  }
+};
+
+const logout = () => {
+  localStorage.removeItem('token');
+};
+
 const LoginForm = ({ onLoginSuccess, onClose }) => {
-  logout();
+  logout(); // reset token khi mở form
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -21,12 +50,14 @@ const LoginForm = ({ onLoginSuccess, onClose }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     const result = await login(formData.email, formData.password);
     if (result.success) {
-      onLoginSuccess();
-      // Optionally store token in localStorage if using JWT
+      // Lưu token
       if (result.token) localStorage.setItem('token', result.token);
-      window.location.reload();
+
+      // Trigger callback và chuyển hướng
+      onLoginSuccess?.({ userId: result.userId, roleValue: result.roleValue });
       navigate('/');
     } else {
       setError(result.message);
@@ -38,11 +69,7 @@ const LoginForm = ({ onLoginSuccess, onClose }) => {
       x: direction === 'left' ? 300 : -300,
       opacity: 0,
     }),
-    animate: {
-      x: 0,
-      opacity: 1,
-      transition: { duration: 0.4 },
-    },
+    animate: { x: 0, opacity: 1, transition: { duration: 0.4 } },
     exit: (direction) => ({
       x: direction === 'left' ? -300 : 300,
       opacity: 0,

@@ -17,6 +17,9 @@ interface Props {
   onShowToast: (message: string) => void;
 }
 
+const API_BASE = import.meta.env.VITE_APP_API_BASE_URL;
+const KANJI_ENDPOINT = import.meta.env.VITE_APP_KANJI_ENDPOINT;
+
 const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
   const [kanjiList, setKanjiList] = useState<Kanji[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -43,7 +46,7 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
 
   const fetchKanjiList = async () => {
     try {
-      const response = await fetch(`http://localhost:8082/api/kanji?jlpt_level=${level}`);
+      const response = await fetch(`${API_BASE}${KANJI_ENDPOINT}?jlpt_level=${level}`);
       const data = await response.json();
       setKanjiList(data);
     } catch (error) {
@@ -59,11 +62,9 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
     }
 
     try {
-      const response = await fetch(`/api/kanji`, {
+      const response = await fetch(`${API_BASE}${KANJI_ENDPOINT}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...newKanji, jlptLevel: Number(level) }),
       });
 
@@ -92,11 +93,9 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
     }
 
     try {
-      const response = await fetch(`/api/kanji/${editItem.id}`, {
+      const response = await fetch(`${API_BASE}${KANJI_ENDPOINT}/${editItem.id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editItem),
       });
 
@@ -112,15 +111,13 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
     }
   };
 
-  const cancelEdit = () => {
-    setEditingIndex(null);
-  };
+  const cancelEdit = () => setEditingIndex(null);
 
   const handleDeleteKanji = async (id?: number) => {
     if (!id) return;
 
     try {
-      await fetch(`/api/kanji/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}${KANJI_ENDPOINT}/${id}`, { method: 'DELETE' });
       setKanjiList(prev => prev.filter(item => item.id !== id));
       onShowToast('✓ Kanji deleted successfully');
     } catch (error) {
@@ -137,11 +134,9 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
       item.meaning.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // [KEEP REST OF JSX CODE UNCHANGED]
-  // You don't need to modify the JSX/UI below this point unless you want to
-
   return (
     <div className="admin-kanji-container">
+      {/* Header & Controls */}
       <div className="admin-kanji-header">
         <h2 className="admin-kanji-title">Kanji Management - {level}</h2>
         <div className="admin-kanji-controls">
@@ -170,42 +165,17 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
         <div className="admin-add-form admin-animate-fadeIn">
           <h3 className="admin-add-form-title">Add New Kanji</h3>
           <div className="admin-form-grid">
-            <div className="admin-form-field">
-              <label className="admin-form-label">Kanji</label>
-              <input
-                type="text"
-                className="admin-form-input"
-                value={newKanji.kanji}
-                onChange={(e) => setNewKanji({ ...newKanji, kanji: e.target.value })}
-              />
-            </div>
-            <div className="admin-form-field">
-              <label className="admin-form-label">Onyomi</label>
-              <input
-                type="text"
-                className="admin-form-input"
-                value={newKanji.onyomi}
-                onChange={(e) => setNewKanji({ ...newKanji, onyomi: e.target.value })}
-              />
-            </div>
-            <div className="admin-form-field">
-              <label className="admin-form-label">Kunyomi</label>
-              <input
-                type="text"
-                className="admin-form-input"
-                value={newKanji.kunyomi}
-                onChange={(e) => setNewKanji({ ...newKanji, kunyomi: e.target.value })}
-              />
-            </div>
-            <div className="admin-form-field">
-              <label className="admin-form-label">Meaning</label>
-              <input
-                type="text"
-                className="admin-form-input"
-                value={newKanji.meaning}
-                onChange={(e) => setNewKanji({ ...newKanji, meaning: e.target.value })}
-              />
-            </div>
+            {['kanji','onyomi','kunyomi','meaning'].map(field => (
+              <div key={field} className="admin-form-field">
+                <label className="admin-form-label">{field.charAt(0).toUpperCase() + field.slice(1)}</label>
+                <input
+                  type="text"
+                  className="admin-form-input"
+                  value={(newKanji as any)[field]}
+                  onChange={(e) => setNewKanji({ ...newKanji, [field]: e.target.value })}
+                />
+              </div>
+            ))}
             <div className="admin-form-field">
               <label className="admin-form-label">Strokes</label>
               <input
@@ -217,12 +187,8 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
             </div>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-save-button"
-              onClick={handleAddKanji}
-            >
-              <Save className="admin-save-icon" />
-              <span>Save Kanji</span>
+            <button className="admin-save-button" onClick={handleAddKanji}>
+              <Save className="admin-save-icon" /> <span>Save Kanji</span>
             </button>
           </div>
         </div>
@@ -233,12 +199,12 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
         <table className="admin-kanji-table">
           <thead>
             <tr className="admin-table-header">
-              <th className="admin-table-header-cell">Kanji</th>
-              <th className="admin-table-header-cell">Onyomi</th>
-              <th className="admin-table-header-cell">Kunyomi</th>
-              <th className="admin-table-header-cell">Meaning</th>
-              <th className="admin-table-header-cell">Strokes</th>
-              <th className="admin-table-header-cell">Actions</th>
+              <th>Kanji</th>
+              <th>Onyomi</th>
+              <th>Kunyomi</th>
+              <th>Meaning</th>
+              <th>Strokes</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -253,38 +219,16 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
                 <tr key={item.id ?? index} className="admin-table-row">
                   {editingIndex === index ? (
                     <>
-                      <td className="admin-table-cell">
-                        <input
-                          type="text"
-                          className="admin-edit-input"
-                          value={editItem.kanji}
-                          onChange={(e) => setEditItem({ ...editItem, kanji: e.target.value })}
-                        />
-                      </td>
-                      <td className="admin-table-cell">
-                        <input
-                          type="text"
-                          className="admin-edit-input"
-                          value={editItem.onyomi || ''}
-                          onChange={(e) => setEditItem({ ...editItem, onyomi: e.target.value })}
-                        />
-                      </td>
-                      <td className="admin-table-cell">
-                        <input
-                          type="text"
-                          className="admin-edit-input"
-                          value={editItem.kunyomi || ''}
-                          onChange={(e) => setEditItem({ ...editItem, kunyomi: e.target.value })}
-                        />
-                      </td>
-                      <td className="admin-table-cell">
-                        <input
-                          type="text"
-                          className="admin-edit-input"
-                          value={editItem.meaning}
-                          onChange={(e) => setEditItem({ ...editItem, meaning: e.target.value })}
-                        />
-                      </td>
+                      {['kanji','onyomi','kunyomi','meaning'].map(field => (
+                        <td key={field} className="admin-table-cell">
+                          <input
+                            type="text"
+                            className="admin-edit-input"
+                            value={(editItem as any)[field] || ''}
+                            onChange={(e) => setEditItem({ ...editItem, [field]: e.target.value })}
+                          />
+                        </td>
+                      ))}
                       <td className="admin-table-cell">
                         <input
                           type="number"
@@ -294,38 +238,26 @@ const KanjiManagement: React.FC<Props> = ({ level, onShowToast }) => {
                         />
                       </td>
                       <td className="admin-table-actions">
-                        <button
-                          className="admin-action-button save"
-                          onClick={saveEdit}
-                        >
+                        <button className="admin-action-button save" onClick={saveEdit}>
                           <Save className="admin-action-icon" />
                         </button>
-                        <button
-                          className="admin-action-button cancel"
-                          onClick={cancelEdit}
-                        >
+                        <button className="admin-action-button cancel" onClick={cancelEdit}>
                           <X className="admin-action-icon" />
                         </button>
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="admin-table-cell">{item.kanji}</td>
-                      <td className="admin-table-cell">{item.onyomi || '-'}</td>
-                      <td className="admin-table-cell">{item.kunyomi || '-'}</td>
-                      <td className="admin-table-cell">{item.meaning}</td>
-                      <td className="admin-table-cell">{item.strokes}</td>
+                      <td>{item.kanji}</td>
+                      <td>{item.onyomi || '-'}</td>
+                      <td>{item.kunyomi || '-'}</td>
+                      <td>{item.meaning}</td>
+                      <td>{item.strokes}</td>
                       <td className="admin-table-actions">
-                        <button
-                          className="admin-action-button edit"
-                          onClick={() => startEditing(index)}
-                        >
+                        <button className="admin-action-button edit" onClick={() => startEditing(index)}>
                           <Edit2 className="admin-action-icon" />
                         </button>
-                        <button
-                          className="admin-action-button delete"
-                          onClick={() => handleDeleteKanji(item.id)}
-                        >
+                        <button className="admin-action-button delete" onClick={() => handleDeleteKanji(item.id)}>
                           <Trash2 className="admin-action-icon" />
                         </button>
                       </td>

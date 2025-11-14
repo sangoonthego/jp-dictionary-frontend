@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Volume2 } from 'lucide-react';
 import './SearchResult.css';
 
-
-
 const SearchResult = ({ searchResult, playPronunciation, translations }) => {
   if (!searchResult) return null;
 

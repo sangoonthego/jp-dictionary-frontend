@@ -30,6 +30,8 @@ const ExampleSentence: React.FC<ExampleSentenceProps> = ({ word }) => {
   const [examples, setExamples] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8082';
+
   useEffect(() => {
     const fetchExamples = async () => {
       if (!word?.id) {
@@ -39,7 +41,7 @@ const ExampleSentence: React.FC<ExampleSentenceProps> = ({ word }) => {
 
       setLoading(true);
       try {
-        const response = await fetch(`http://localhost:8082/api/examples/${word.id}`);
+        const response = await fetch(`${API_BASE_URL}/api/examples/${word.id}`);
         const contentType = response.headers.get("content-type");
         console.log("Response status:", response.status, "| Content-Type:", contentType);
 
@@ -66,7 +68,7 @@ const ExampleSentence: React.FC<ExampleSentenceProps> = ({ word }) => {
     };
 
     fetchExamples();
-  }, [word]);
+  }, [word, API_BASE_URL]);
 
   if (loading) {
     return (

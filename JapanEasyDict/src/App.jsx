@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronDown, Search, Volume2 } from 'lucide-react';
-import { JLPT_DATA, EXAMPLE_SENTENCES } from './data';
-import { isAuthenticated, isAdmin } from './auth';
+import { isAuthenticated } from './auth'; 
 import Header from './components/HeaderComponents/Header';
 import LoginForm from './components/LoginFormComponents/LoginForm';
 import Sidebar from './components/SideBarComponents/SideBar';
@@ -15,8 +13,28 @@ import Footer from './components/FooterComponents/Footer.jsx';
 import DnDGame from './components/views/DnDGame.jsx';
 import EditProfile from './components/HeaderComponents/EditProfile.jsx';
 import BookmarkPage from './components/BookmarkComponents/BookmarkPage.jsx';
-import './auth.js';
 import Kana from './components/KanaComponents/Kana.jsx';
+import './auth.js';
+
+// ✅ Load từ .env
+// const API_BASE = process.env.REACT_APP_API_BASE_URL;
+// const AUTH_ENDPOINT = process.env.REACT_APP_AUTH_ENDPOINT;
+// const WORDS_ENDPOINT = process.env.REACT_APP_WORDS_ENDPOINT;
+// const KANJI_ENDPOINT = process.env.REACT_APP_KANJI_ENDPOINT;
+// const EXAMPLES_ENDPOINT = process.env.REACT_APP_EXAMPLES_ENDPOINT;
+// const PART_OF_SPEECH_ENDPOINT = process.env.REACT_APP_PART_OF_SPEECH_ENDPOINT;
+// const SAVED_WORDS_ENDPOINT = process.env.REACT_APP_SAVED_WORDS_ENDPOINT;
+// const WORD_VIEWS_ENDPOINT = process.env.REACT_APP_WORD_VIEWS_ENDPOINT;
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL;
+const AUTH_ENDPOINT = import.meta.env.VITE_AUTH_ENDPOINT;
+const WORDS_ENDPOINT = import.meta.env.VITE_WORDS_ENDPOINT;
+const KANJI_ENDPOINT = import.meta.env.VITE_KANJI_ENDPOINT;
+const EXAMPLES_ENDPOINT = import.meta.env.VITE_EXAMPLES_ENDPOINT;
+const PART_OF_SPEECH_ENDPOINT = import.meta.env.VITE_PART_OF_SPEECH_ENDPOINT;
+const SAVED_WORDS_ENDPOINT = import.meta.env.VITE_SAVED_WORDS_ENDPOINT;
+const WORD_VIEWS_ENDPOINT = import.meta.env.VITE_WORD_VIEWS_ENDPOINT;
+
 
 function AppContent() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -33,7 +51,7 @@ function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Reset search state when navigating to non-/search routes
+  // Reset search state khi đổi route
   useEffect(() => {
     if (location.pathname !== '/search') {
       setSearchResult(null);
@@ -42,19 +60,7 @@ function AppContent() {
     }
   }, [location.pathname]);
 
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (levelDropdownRef.current && !levelDropdownRef.current.contains(event.target)) {
-        setLevelDropdownOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
+  // Check auth status
   useEffect(() => {
     const checkAuth = () => {
       const authStatus = isAuthenticated();
@@ -64,40 +70,31 @@ function AppContent() {
     checkAuth();
   }, []);
 
+  // Fetch top viewed words
   useEffect(() => {
     const fetchPopularWords = async () => {
       try {
-        const wordViewsResponse = await fetch('http://localhost:8082/api/word-views/top');
-        if (!wordViewsResponse.ok) {
-          throw new Error('Failed to fetch top word views');
-        }
+        const wordViewsResponse = await fetch(`${API_BASE}${WORD_VIEWS_ENDPOINT}/top`);
+        if (!wordViewsResponse.ok) throw new Error('Failed to fetch top word views');
         const wordViews = await wordViewsResponse.json();
 
         const wordIds = wordViews.map(view => view.wordId);
-        const wordsResponse = await fetch('http://localhost:8082/api/words/by-ids', {
+        const wordsResponse = await fetch(`${API_BASE}${WORDS_ENDPOINT}/by-ids`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(wordIds),
         });
-        if (!wordsResponse.ok) {
-          throw new Error('Failed to fetch word details');
-        }
+        if (!wordsResponse.ok) throw new Error('Failed to fetch word details');
         const words = await wordsResponse.json();
         setPopularWords(words);
       } catch (err) {
         console.error('Failed to fetch popular words:', err);
       }
     };
-
     fetchPopularWords();
   }, []);
 
-  const playPronunciation = (word) => {
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = 'ja-JP';
-    window.speechSynthesis.speak(utterance);
-  };
-
+  // Handle search
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchTerm.trim()) return;
@@ -107,12 +104,10 @@ function AppContent() {
     setSearchResult(null);
 
     try {
-      const response = await fetch(`http://localhost:8082/api/words?q=${encodeURIComponent(searchTerm)}`);
-      if (!response.ok) {
-        throw new Error('Not found in DB');
-      }
+      const response = await fetch(`${API_BASE}${WORDS_ENDPOINT}?search=${encodeURIComponent(searchTerm)}`);
+      if (!response.ok) throw new Error('Not found in DB');
       const data = await response.json();
-      if (data) {
+      if (data && data.length > 0) {
         setSearchResult(data);
         navigate('/search');
       } else {
@@ -136,15 +131,10 @@ function AppContent() {
     setSearchResult(null);
     setNoResults(false);
     setSearchTerm('');
-    if (location.pathname === '/search') {
-      navigate('/');
-    }
+    if (location.pathname === '/search') navigate('/');
   };
 
   const handleLoginSuccess = () => {
-    setSearchResult(null);
-    setNoResults(false);
-    setSearchTerm('');
     setIsLoggedIn(true);
     setIsAdmin(localStorage.getItem('isAdmin') === 'true');
     setShowLoginForm(false);
@@ -187,41 +177,33 @@ function AppContent() {
         <main className="main">
           <div className="container">
             <Routes>
-              <Route
-                path="/"
-                element={
-                  !selectedLevel && !searchResult && !isLoading && !noResults && (
-                    <div className="welcome-page">
-                      <div className="welcome">
-                        <h1>Welcome to JapanEasy</h1>
-                        <p>Your simple Japanese dictionary</p>
-                      </div>
-                      <section>
-                        <h2>Popular Words</h2>
-                        <div className="kanji-grid">
-                          {popularWords.map((word, index) => (
-                            <div
-                              key={index}
-                              className="kanji-card"
-                              onClick={() => {
-                                setSearchTerm(word.word);
-                                handleSearch(new Event('submit'));
-                              }}
-                            >
-                              <div className="kanji-character">{word.word}</div>
-                              <div>{word.reading} - {word.meaning}</div>
-                            </div>
-                          ))}
+              <Route path="/" element={!selectedLevel && !searchResult && !isLoading && !noResults && (
+                <div className="welcome-page">
+                  <div className="welcome">
+                    <h1>Welcome to JapanEasy</h1>
+                    <p>Your simple Japanese dictionary</p>
+                  </div>
+                  <section>
+                    <h2>Popular Words</h2>
+                    <div className="kanji-grid">
+                      {popularWords.map((word, index) => (
+                        <div
+                          key={index}
+                          className="kanji-card"
+                          onClick={() => {
+                            setSearchTerm(word.word);
+                            handleSearch(new Event('submit'));
+                          }}
+                        >
+                          <div className="kanji-character">{word.word}</div>
+                          <div>{word.reading} - {word.meaning}</div>
                         </div>
-                      </section>
+                      ))}
                     </div>
-                  )
-                }
-              />
-              <Route
-                path="/search"
-                element={<SearchResultNew searchResult={searchResult} playPronunciation={playPronunciation} />}
-              />
+                  </section>
+                </div>
+              )} />
+              <Route path="/search" element={<SearchResultNew searchResult={searchResult} />} />
               <Route path="/jlpt" element={<JLPTPage />} />
               <Route path="/kanji/:level" element={<KanjiList />} />
               <Route path="/flashcards/:level" element={<FlashcardPage />} />
@@ -242,7 +224,7 @@ function AppContent() {
                 <p>Sorry, we couldn't find any definitions for that word.</p>
               </div>
             ) : searchResult && location.pathname !== '/search' ? (
-              <SearchResultNew searchResult={searchResult} playPronunciation={playPronunciation} />
+              <SearchResultNew searchResult={searchResult} />
             ) : null}
           </div>
         </main>

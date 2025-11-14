@@ -53,7 +53,7 @@ const WordsManagement: React.FC<Props> = ({ level, onShowToast }) => {
 
   const fetchWordsList = async () => {
     try {
-      const response = await fetch(`/api/words/jlpt?jlpt_level=${level}`);
+      const response = await fetch(`/api/words/jlpt/:level=${level}`);
       const data = await response.json();
       setWordsList(data);
       // Fetch examples for each word

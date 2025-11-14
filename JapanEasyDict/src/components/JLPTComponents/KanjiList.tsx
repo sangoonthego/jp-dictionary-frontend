@@ -2,27 +2,39 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './JLPT.css';
 
+interface KanjiItem {
+  kanji: string;
+  onyomi?: string;
+  kunyomi?: string;
+  meaning: string;
+}
+
 const ITEMS_PER_PAGE = 25;
 const MAX_VISIBLE_PAGES = 10;
 
-const KanjiList = () => {
-  const { level } = useParams();
-  const [kanjiList, setKanjiList] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+// ✅ Lấy biến môi trường chuẩn Vite
+const API_BASE = import.meta.env.VITE_API_BASE_URL;
+const KANJI_ENDPOINT = import.meta.env.VITE_KANJI_ENDPOINT;
+
+const KanjiList: React.FC = () => {
+  const { level } = useParams<{ level: string }>();
+  const [kanjiList, setKanjiList] = useState<KanjiItem[]>([]);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [loading, setLoading] = useState<boolean>(true);
 
   const normalizedLevel = level?.toUpperCase();
-  const numericLevel = parseInt(normalizedLevel?.replace('N', ''), 10);
+  const numericLevel = normalizedLevel ? parseInt(normalizedLevel.replace('N', ''), 10) : NaN;
 
   useEffect(() => {
     const fetchKanji = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`http://localhost:8082/api/kanji?jlpt_level=${numericLevel}`);
-        const data = await response.json();
+        const response = await fetch(`${API_BASE}${KANJI_ENDPOINT}?jlpt_level=${numericLevel}`);
+        if (!response.ok) throw new Error('Failed to fetch kanji');
+        const data: KanjiItem[] = await response.json();
         setKanjiList(data);
       } catch (error) {
-        console.error('Lỗi khi gọi API:', error);
+        console.error('Error fetching kanji:', error);
       } finally {
         setLoading(false);
       }
@@ -40,13 +52,13 @@ const KanjiList = () => {
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const currentKanji = kanjiList.slice(startIndex, endIndex);
 
-  const handlePageChange = (pageNumber) => {
+  const handlePageChange = (pageNumber: number) => {
     const newPage = Math.min(Math.max(1, pageNumber), totalPages);
     setCurrentPage(newPage);
   };
 
-  const getPageNumbers = () => {
-    const pageNumbers = [];
+  const getPageNumbers = (): (number | '...')[] => {
+    const pageNumbers: (number | '...')[] = [];
     let startPage = Math.max(1, validatedCurrentPage - Math.floor(MAX_VISIBLE_PAGES / 2));
     let endPage = Math.min(totalPages, startPage + MAX_VISIBLE_PAGES - 1);
 
@@ -85,8 +97,8 @@ const KanjiList = () => {
                 <div className="kanji-character">{kanji.kanji}</div>
                 <div className="kanji-details">
                   <div className="kanji-list-reading">
-                    <p><b>On: </b>{kanji.onyomi}</p>
-                    <p><b>Kun: </b>{kanji.kunyomi}</p>
+                    <p><b>On: </b>{kanji.onyomi || '-'}</p>
+                    <p><b>Kun: </b>{kanji.kunyomi || '-'}</p>
                   </div>
                   <div className="kanji-meaning">{kanji.meaning}</div>
                 </div>
@@ -110,7 +122,7 @@ const KanjiList = () => {
                     ) : (
                       <button
                         className={`pagination-button ${pageNumber === validatedCurrentPage ? 'active' : ''}`}
-                        onClick={() => handlePageChange(pageNumber)}
+                        onClick={() => handlePageChange(pageNumber as number)}
                       >
                         {pageNumber}
                       </button>
